@@ -1,29 +1,37 @@
 # memory
 
-memory-service: lessons (pgvector) and bandit posteriors.
+memory-service: lessons with pgvector similarity search, and the bandit's Beta posteriors. Schema `memory`.
 
 - **Owner:** C
-- **Port:** 8005
+- **Port:** 8005 (runs `alembic upgrade head` on container start)
 
-## Endpoints
+## Endpoints (bodies from `dsd_contracts.api`)
 
-- `GET /health`
-- `POST /lessons`
-- `GET /lessons`
-- `GET /lessons/search`
-- `PATCH /lessons/{lesson_id}`
-- `POST /lessons/{lesson_id}/feedback`
-- `GET /posteriors`
-- `PUT /posteriors`
-- `POST /admin/reset`
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/health` | |
+| POST | `/lessons` | `LessonCreate` (+ optional `embedding`, 1536 floats) → `LessonView`; embeds the situation when no embedding is given |
+| GET | `/lessons?status=` | list |
+| GET | `/lessons/search?situation=&k=5&category=` | active or pinned only, pinned first, then cosine similarity; category matches or is null |
+| PATCH | `/lessons/{id}` | `LessonPatch` — manager kill-switch; a manager retire or pin is sticky (`retired_by=manager`) |
+| POST | `/lessons/{id}/feedback` | `{success}` → α or β +1, `times_used` +1, lifecycle |
+| GET | `/posteriors?keys=a&keys=b` | `{key: Beta}`, unknown keys omitted |
+| PUT | `/posteriors` | bulk upsert of absolute values |
+| POST | `/admin/reset` | `ENV=dev` only, else 403 |
 
-Stub endpoints answer **501** `{"todo": "C"}`; request and response models come from `dsd_contracts.api` (see `docs/spec/03-http-apis.md`).
+C-internal (learning's curator, hidden from OpenAPI): `POST /lessons/nearest {embedding, k, category, statuses}`
+→ lessons + `similarity`; `POST /lessons/{id}/evidence {evidence}`.
+
+Lifecycle (starting values): candidate → active at mean > 0.6 after ≥ 3 uses; active → retired (`retired_by=auto`)
+at mean < 0.3; pinned and manager-retired never change automatically.
+
+Embeddings: Azure `AZURE_OPENAI_EMBED` when `AZURE_OPENAI_*` is set; otherwise a deterministic hashing embedding
+(dev only, logs a warning). Do not mix the two in one database.
 
 ## Run
 
 ```bash
-uv sync --all-packages            # from the repo root
 cd services/memory
-uv run pytest
-uv run uvicorn app.main:app --reload --port 8005
+DATABASE_URL=postgresql+asyncpg://dsd:dsd@localhost:5432/dsd uv run pytest   # integration tests need the compose db
+uv run alembic upgrade head && uv run uvicorn app.main:app --reload --port 8005
 ```
