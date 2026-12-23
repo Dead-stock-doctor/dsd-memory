@@ -23,3 +23,10 @@ def next_status(status: str, alpha: float, beta: float, times_used: int,
     if status == "active" and m < RETIRE_MEAN:
         return "retired", "auto"
     return status, retired_by
+
+
+def corroborate(status: str, retired_by: str | None) -> tuple[str, str | None]:
+    """Probation (addition to the brief): agents only see active and pinned lessons, so a candidate could never be
+    used, earn feedback and be promoted. When the critic draws the same lesson again on a later night, the
+    candidate goes active on probation; feedback then keeps it or retires it (mean < RETIRE_MEAN)."""
+    return ("active", None) if status == "candidate" else (status, retired_by)

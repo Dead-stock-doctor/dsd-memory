@@ -79,3 +79,16 @@ def test_internal_nearest_and_evidence(client):
 def test_create_embeds_when_missing(client):
     r = client.post("/lessons", json={"situation": sit(), "advice": "y", "suggested_discount": 0.2})
     assert r.status_code == 201 and r.json()["suggested_discount"] == 0.2
+
+
+def test_corroborated_candidate_goes_on_probation_and_is_searchable(client):
+    lid = mk(client, sit(), category="dairy")
+    assert client.post(f"/lessons/{lid}/evidence", json={"evidence": "same night"}).json()["status"] == "candidate"
+    assert client.get("/lessons/search", params={"situation": sit(), "category": "dairy"}).json() == []
+    r = client.post(f"/lessons/{lid}/evidence", json={"evidence": "day 2 again", "corroborated": True}).json()
+    assert r["status"] == "active" and r["evidence"].endswith("day 2 again")
+    assert [x["lesson_id"] for x in client.get("/lessons/search", params={"situation": sit()}).json()] == [lid]
+    for _ in range(3):  # probation failed: mean 1/4 < 0.3 -> retired, never served again
+        client.post(f"/lessons/{lid}/feedback", json={"success": False})
+    assert client.get("/lessons?status=retired").json()[0]["lesson_id"] == lid
+    assert client.get("/lessons/search", params={"situation": sit()}).json() == []

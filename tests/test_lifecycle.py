@@ -28,3 +28,14 @@ def test_hash_embed_deterministic_and_normalised():
     v = hash_embed("dairy | 6-12h to expiry | rain | event=none | payday=no")
     assert len(v) == DIM and v == hash_embed("dairy | 6-12h to expiry | rain | event=none | payday=no")
     assert abs(sum(x * x for x in v) - 1) < 1e-9
+
+
+@pytest.mark.parametrize("status,by,exp", [
+    ("candidate", None, ("active", None)),                # probation
+    ("active", None, ("active", None)),
+    ("pinned", None, ("pinned", None)),
+    ("retired", "manager", ("retired", "manager")),       # a manager's retire is final
+    ("retired", "auto", ("retired", "auto")),             # failed probation stays retired
+])
+def test_corroborate(status, by, exp):
+    assert L.corroborate(status, by) == exp

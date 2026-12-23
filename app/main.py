@@ -51,6 +51,7 @@ class LessonHit(A.LessonView):
 
 class EvidenceIn(BaseModel):
     evidence: str
+    corroborated: bool = False  # drawn again on a later night: a candidate goes active on probation
 
 
 def view(r: LessonRow) -> A.LessonView:
@@ -188,10 +189,12 @@ async def nearest(body: NearestIn) -> list[LessonHit]:
 
 @app.post("/lessons/{lesson_id}/evidence", response_model=A.LessonView, include_in_schema=False)
 async def add_evidence(lesson_id: str, body: EvidenceIn) -> A.LessonView:
-    """Internal (learning's curator): append evidence to a near-duplicate lesson."""
+    """Internal (learning's curator): append evidence to a near-duplicate lesson; see lifecycle.corroborate."""
     async with Session() as s:
         row = await _get(s, lesson_id, lock=True)
         row.evidence = f"{row.evidence}\n{body.evidence}".strip()
+        if body.corroborated:
+            row.status, row.retired_by = lifecycle.corroborate(row.status, row.retired_by)
         await s.commit()
         await s.refresh(row)
     return view(row)
