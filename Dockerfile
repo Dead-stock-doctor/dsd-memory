@@ -7,4 +7,4 @@ COPY . .
 RUN uv sync --frozen --no-dev --package dsd-memory
 WORKDIR /repo/services/memory
 EXPOSE 8005
-CMD ["/repo/.venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8005"]
+CMD ["sh", "-c", "/repo/.venv/bin/alembic upgrade head && exec /repo/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8005"]
