@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     azure_openai_api_key: str = ""
     azure_openai_api_version: str = ""
     azure_openai_embed: str = "text-embedding-3-small"
+    feedback_decay: float = 0.9  # a lesson's old feedback x this on each new one; 1.0 = never forget
 
     @field_validator("azure_openai_endpoint")
     @classmethod

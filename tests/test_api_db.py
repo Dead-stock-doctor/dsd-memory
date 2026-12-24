@@ -39,7 +39,7 @@ def test_feedback_lifecycle_and_manager_stickiness(client):
     lid = mk(client, sit(), suggested_discount=0.3)
     for _ in range(3):
         r = client.post(f"/lessons/{lid}/feedback", json={"success": True}).json()
-    assert (r["status"], r["alpha"], r["times_used"]) == ("active", 4, 3)
+    assert (r["status"], r["alpha"], r["times_used"]) == ("active", pytest.approx(3.71), 3)  # FEEDBACK_DECAY 0.9: 2, 2.9, 3.71
     for _ in range(10):  # alpha 4, beta 11 -> mean .27 < .3
         r = client.post(f"/lessons/{lid}/feedback", json={"success": False}).json()
     assert r["status"] == "retired"

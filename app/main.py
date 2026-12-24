@@ -134,7 +134,7 @@ async def patch_lesson(lesson_id: str, body: A.LessonPatch) -> A.LessonView:
 async def feedback(lesson_id: str, body: A.FeedbackIn) -> A.LessonView:
     async with Session() as s:
         row = await _get(s, lesson_id, lock=True)
-        row.alpha, row.beta = lifecycle.apply_feedback(row.alpha, row.beta, body.success)
+        row.alpha, row.beta = lifecycle.apply_feedback(row.alpha, row.beta, body.success, settings.feedback_decay)
         row.times_used += 1
         status, retired_by = lifecycle.next_status(row.status, row.alpha, row.beta, row.times_used, row.retired_by)
         if status != row.status:

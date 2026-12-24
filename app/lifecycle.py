@@ -8,8 +8,10 @@ def mean(alpha: float, beta: float) -> float:
     return alpha / (alpha + beta)
 
 
-def apply_feedback(alpha: float, beta: float, success: bool) -> tuple[float, float]:
-    return (alpha + 1, beta) if success else (alpha, beta + 1)
+def apply_feedback(alpha: float, beta: float, success: bool, gamma: float = 1.0) -> tuple[float, float]:
+    """Old feedback fades by gamma (towards the Beta(1, 1) prior) before the new result is added."""
+    a, b = 1.0 + gamma * (alpha - 1.0), 1.0 + gamma * (beta - 1.0)
+    return (a + 1, b) if success else (a, b + 1)
 
 
 def next_status(status: str, alpha: float, beta: float, times_used: int,

@@ -39,3 +39,12 @@ def test_hash_embed_deterministic_and_normalised():
 ])
 def test_corroborate(status, by, exp):
     assert L.corroborate(status, by) == exp
+
+
+def test_feedback_decay_lets_recent_results_outweigh_old_ones():
+    assert L.apply_feedback(5, 1, False, gamma=0.5) == (3, 2)        # 1 + .5*4 = 3; beta 1 stays 1, + 1
+    assert L.apply_feedback(1, 1, True, gamma=0.5) == (2, 1)         # the prior itself never fades
+    a, b = 1.0, 1.0
+    for ok in [True] * 6 + [False] * 4:                              # good early, bad lately
+        a, b = L.apply_feedback(a, b, ok, gamma=0.9)
+    assert L.mean(a, b) < 0.5 < L.mean(7, 5)                         # without decay it would still look good
