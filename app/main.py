@@ -5,9 +5,10 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import case, delete, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
+from dsd_common.metrics import LESSONS, instrument, metrics_response
 from dsd_contracts import Beta
 from dsd_contracts import api as A
 
@@ -30,6 +31,20 @@ async def lifespan(_app):
 
 app = FastAPI(title=SERVICE, description="memory-service: lessons (pgvector) and bandit posteriors",
               lifespan=lifespan)
+instrument(app, expose=False)
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics():
+    """Prometheus scrape; first refreshes dsd_lessons{status} from the lessons table (D61)."""
+    try:
+        async with Session() as s:
+            counts = dict((await s.execute(select(LessonRow.status, func.count()).group_by(LessonRow.status))).all())
+        for status in ("candidate", "active", "pinned", "retired"):
+            LESSONS.labels(status=status).set(counts.get(status, 0))
+    except Exception as e:  # the database being away must not hide the other metrics
+        log.warning(f"lesson gauge not refreshed: {type(e).__name__}: {e}")
+    return await metrics_response()
 
 
 class LessonCreateIn(A.LessonCreate):

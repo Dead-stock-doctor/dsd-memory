@@ -4,6 +4,8 @@ import logging
 import math
 import re
 
+from dsd_common.metrics import record_llm
+
 from .settings import settings
 
 DIM = 1536
@@ -37,5 +39,12 @@ def _client():
 async def embed(text: str) -> list[float]:
     if not (settings.azure_openai_endpoint and settings.azure_openai_api_key):
         log.warning("AZURE_OPENAI_* not set: using hashing embedding fallback")
+        record_llm("memory_embeddings", "unconfigured")
         return hash_embed(text)
-    return await _client().aembed_query(text)
+    try:
+        vec = await _client().aembed_query(text)
+    except Exception:
+        record_llm("memory_embeddings", "error")
+        raise
+    record_llm("memory_embeddings", "ok")
+    return vec
