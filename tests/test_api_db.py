@@ -92,3 +92,25 @@ def test_corroborated_candidate_goes_on_probation_and_is_searchable(client):
         client.post(f"/lessons/{lid}/feedback", json={"success": False})
     assert client.get("/lessons?status=retired").json()[0]["lesson_id"] == lid
     assert client.get("/lessons/search", params={"situation": sit()}).json() == []
+
+
+def test_search_still_answers_when_embedding_fails(client, monkeypatch):
+    import app.main as M
+
+    async def refused(_text):
+        raise RuntimeError("401 from the embedding model")
+    other = sit("dairy", 40)
+    trusted = mk(client, other, "active", category="dairy")
+    doubted = mk(client, other, "active", category="dairy")
+    same = mk(client, sit(), "active", category="dairy")
+    pinned = mk(client, other, "pinned", category="dairy")
+    mk(client, sit(), "retired", category="dairy")
+    mk(client, sit(), "candidate", category="dairy")
+    mk(client, sit(), "active", category="bakery")
+    for lid, ok in ((trusted, True), (doubted, False), (same, False)):
+        assert client.post(f"/lessons/{lid}/feedback", json={"success": ok}).status_code == 200
+    monkeypatch.setattr(M, "embed", refused)
+    r = client.get("/lessons/search", params={"situation": sit(), "category": "dairy"})
+    assert r.status_code == 200
+    assert [x["lesson_id"] for x in r.json()] == [pinned, same, trusted, doubted]
+    assert len(client.get("/lessons/search", params={"situation": sit(), "category": "dairy", "k": 1}).json()) == 1

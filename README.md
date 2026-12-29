@@ -12,7 +12,7 @@ memory-service: lessons with pgvector similarity search, and the bandit's Beta p
 | GET | `/health` | |
 | POST | `/lessons` | `LessonCreate` (+ optional `embedding`, 1536 floats) → `LessonView`; embeds the situation when no embedding is given |
 | GET | `/lessons?status=` | list |
-| GET | `/lessons/search?situation=&k=5&category=` | active or pinned only, pinned first, then cosine similarity; category matches or is null |
+| GET | `/lessons/search?situation=&k=5&category=` | active or pinned only, pinned first, then cosine similarity; category matches or is null. If embedding fails: pinned, then the same situation, then the highest α/(α+β) (never a 500) |
 | PATCH | `/lessons/{id}` | `LessonPatch` — manager kill-switch; a manager retire or pin is sticky (`retired_by=manager`) |
 | POST | `/lessons/{id}/feedback` | `{success}` → α or β +1, `times_used` +1, lifecycle |
 | GET | `/posteriors?keys=a&keys=b` | `{key: Beta}`, unknown keys omitted |

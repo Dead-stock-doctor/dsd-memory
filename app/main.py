@@ -112,9 +112,29 @@ async def list_lessons(status: Status | None = None, category: str | None = None
 @app.get("/lessons/search", response_model=list[A.LessonView])
 async def search_lessons(situation: str, k: int = Query(5, ge=1, le=50),
                          category: str | None = None) -> list[A.LessonView]:
-    """Active or pinned only, pinned first, then by cosine similarity. Category matches or is null."""
-    hits = await _nearest(await embed(situation), k, category, ["active", "pinned"], pinned_first=True)
+    """Active or pinned only, pinned first, then by cosine similarity. Category matches or is null.
+
+    If the embedding model fails, lessons still go out, ranked without similarity: a refused key must not leave every
+    agent without its lessons, and a 500 here made the orchestrator drop them all."""
+    try:
+        vec = await embed(situation)
+    except Exception as e:
+        log.warning(f"embedding failed ({type(e).__name__}); lessons ranked without similarity")
+        return [view(r) for r in await _ranked_without_similarity(situation, k, category)]
+    hits = await _nearest(vec, k, category, ["active", "pinned"], pinned_first=True)
     return [view(r) for r, _ in hits]
+
+
+async def _ranked_without_similarity(situation: str, k: int, category: str | None) -> list[LessonRow]:
+    """Pinned first, then lessons written for exactly this situation, then the most trusted (posterior mean)."""
+    q = select(LessonRow).where(LessonRow.status.in_(["active", "pinned"]))
+    if category:
+        q = q.where((LessonRow.category == category) | LessonRow.category.is_(None))
+    q = q.order_by(case((LessonRow.status == "pinned", 0), else_=1), case((LessonRow.situation == situation, 0), else_=1),
+                   (LessonRow.alpha / (LessonRow.alpha + LessonRow.beta)).desc(), LessonRow.created_at.desc(),
+                   LessonRow.id).limit(k)
+    async with Session() as s:
+        return list((await s.scalars(q)).all())
 
 
 @app.patch("/lessons/{lesson_id}", response_model=A.LessonView)
