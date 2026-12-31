@@ -3,6 +3,14 @@
 
 Part of Dead Stock Doctor: the whole system, its docs and how to run it are in [dead-stock-doctor/dsd-platform](https://github.com/dead-stock-doctor/dsd-platform).
 
+**In short:**
+
+- Lesson memory for the agents: Postgres with pgvector.
+- Stores lessons (candidate → active → pinned/retired) with evidence and feedback.
+- Nearest-lesson search by embedding, so agents find lessons for similar situations.
+- Also stores the pricing bandit's posteriors.
+- Owner: team-ai.
+
 - **Owner:** Person C, team `@dead-stock-doctor/team-ai`
 - **Port:** 8005
 - **Image:** `ghcr.io/dead-stock-doctor/dsd-memory:<git sha>` (and `:main`)
