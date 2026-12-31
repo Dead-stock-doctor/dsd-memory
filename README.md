@@ -1,3 +1,46 @@
+<!-- repo-header -->
+# dsd-memory
+
+Part of Dead Stock Doctor: the whole system, its docs and how to run it are in [dead-stock-doctor/dsd-platform](https://github.com/dead-stock-doctor/dsd-platform).
+
+- **Owner:** Person C, team `@dead-stock-doctor/team-ai`
+- **Port:** 8005
+- **Image:** `ghcr.io/dead-stock-doctor/dsd-memory:<git sha>` (and `:main`)
+
+## Endpoints
+
+- `POST /admin/reset`
+- `GET /health`
+- `GET /lessons`
+- `POST /lessons`
+- `POST /lessons/nearest`
+- `GET /lessons/search`
+- `PATCH /lessons/{lesson_id}`
+- `POST /lessons/{lesson_id}/evidence`
+- `POST /lessons/{lesson_id}/feedback`
+- `GET /metrics`
+- `GET /posteriors`
+- `PUT /posteriors`
+
+## Run
+
+```sh
+docker build -t dsd-memory . && docker run --env-file .env -p 8005:8005 dsd-memory
+# or the whole system: see dsd-platform (make clone-all && make up)
+```
+
+## Test
+
+```sh
+uv sync
+uv run ruff check .
+uv run pytest -q
+```
+
+The database tests need Postgres with pgvector: set `DATABASE_URL` and `TEST_DATABASE_URL` to `postgresql+asyncpg://dsd:dsd@localhost:5432/dsd` (CI starts `pgvector/pgvector:pg16`); without them they skip or use SQLite.
+
+<!-- /repo-header -->
+
 # memory
 
 memory-service: lessons with pgvector similarity search, and the bandit's Beta posteriors. Schema `memory`.
